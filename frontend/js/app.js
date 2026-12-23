@@ -218,7 +218,7 @@
     // detailed meta carries the unit -> file hierarchy (exact site structure)
     let detail = null;
     try {
-      detail = await API.get("/api/catalog/submodules/" + encodeURIComponent(sid));
+      detail = await API.get("/api/catalog/submodules/" + encodeURIComponent(sid) + "?lang=" + Lang.current());
     } catch (_) { /* fall back to the flat list entry */ }
     if ((location.hash || "") !== "#/play/" + sid) return; // navigated away meanwhile
     const meta = detail ? { ...flat, ...detail } : flat;

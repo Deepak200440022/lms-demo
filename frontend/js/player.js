@@ -398,6 +398,11 @@ const Player = (function () {
       const first = files[0];
       setMainMode(isPdf(first) ? "doc" : "video");
     }
+    // units without their own video keep playing the submodule's
+    // (language-matched) video instead of showing a stale one
+    if (!(units[i].files || []).some(f => f.kind === "video")) {
+      loadVideo(meta.video_id || curVideoId);
+    }
     renderUnits();
     updateFileNav();
     if (docOpen) loadDoc();

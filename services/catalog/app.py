@@ -4,6 +4,7 @@ document stand-ins. The tree + every derived artifact is persisted in SQLite
 so state survives restarts and the upstream API can be flaky.
 """
 import os
+import random
 import re
 import sqlite3
 import time
@@ -21,8 +22,21 @@ db.install_serialization_middleware(app)
 YT_RE = re.compile(
     r"(?:youtu\.be/|youtube\.com/(?:watch\?v=|embed/|shorts/))([A-Za-z0-9_-]{11})")
 
-# Fallback demo pool only used if the catalog contains zero YouTube links.
-FALLBACK_POOL = ["jNQXAC9IVRw"]
+# Language-matched stand-in videos used when a submodule has no real YouTube
+# link. Every ID below was verified live via YouTube oEmbed (HTTP 200).
+# The assignment is RANDOM on first request but CACHED: once a
+# (submodule, lang) pair gets a video it is persisted in fallback_videos
+# and stays stable across restarts and sessions.
+LANG_FALLBACK = {
+    "en": ["Ow1HtjKFAqo", "5NgNicANyqM", "nJ25yl34Uqw", "ZTt3oKiVq-w",
+           "UYVyAnyQSeA", "J0_bxAodvc4", "6AzLk2-kWyY", "LrVw2LtJsYw"],
+    "te": ["1-qP9OLKq3M", "C4zKDIA1owY", "wKbTwK2jFJ4", "TcGPKDYgHk8",
+           "r4H7V_Gmq7E", "URW5BFMxwns", "q8raXYHGRhw", "CprvVmKQ1K0"],
+    "kn": ["QjEt4knD0PM", "xBqBMMHxnKQ", "QJReolcjyjI", "QR7lXyugDPU",
+           "XkQwUpHLuyc", "FaqM2dz1k3k"],
+    "gu": ["vvN0xbnB198", "dmSjclANpSY", "g3tjhyzoZPs", "Pjt__eH-chA",
+           "eyAQ5i4vZmM", "tYNr0TMInbg"],
+}
 
 
 def conn() -> sqlite3.Connection:
@@ -51,6 +65,10 @@ def init_db():
       sort INTEGER DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+    CREATE TABLE IF NOT EXISTS fallback_videos (
+      submodule_ext_id TEXT NOT NULL, lang TEXT NOT NULL,
+      video_id TEXT NOT NULL, PRIMARY KEY (submodule_ext_id, lang)
+    );
     """)
     # migrations for databases created before the unit level existed
     fcols = [r["name"] for r in c.execute("PRAGMA table_info(files)").fetchall()]
@@ -70,6 +88,22 @@ init_db()
 def _yt_id(url: str) -> str | None:
     m = YT_RE.search(url or "")
     return m.group(1) if m else None
+
+
+def resolve_fallback_video(c, sid: str, lang: str) -> str:
+    """Language-matched stand-in video for a submodule without a real link.
+    Random on first request, then CACHED in SQLite (stable forever)."""
+    if lang not in LANG_FALLBACK:
+        lang = "en"
+    row = c.execute("SELECT video_id FROM fallback_videos WHERE submodule_ext_id=? AND lang=?",
+                    (sid, lang)).fetchone()
+    if row:
+        return row["video_id"]
+    vid = random.choice(LANG_FALLBACK[lang])
+    c.execute("INSERT OR REPLACE INTO fallback_videos (submodule_ext_id, lang, video_id) "
+              "VALUES (?,?,?)", (sid, lang, vid))
+    c.commit()
+    return vid
 
 
 def _fix_name(s):
@@ -160,15 +194,8 @@ def fetch_and_build() -> dict:
             real_pool.append(vid)
         else:
             s["video_id"], s["video_source"] = "", "none"
-    # global pool of real videos for demo stand-ins (thematic + known embeddable)
-    pool = real_pool or FALLBACK_POOL
-    demo_i = 0
     for seid in sorted(subs, key=lambda x: (int(subs[x]["module_ext_id"] or 0), subs[x]["sort"])):
         s = subs[seid]
-        if s["video_source"] == "none":
-            s["video_id"] = pool[demo_i % len(pool)]
-            s["video_source"] = "demo"
-            demo_i += 1
         name_row = c.execute("SELECT name FROM files WHERE submodule_ext_id=? AND path LIKE '%youtu%'",
                              (seid,)).fetchone()
         s["video_title"] = name_row["name"] if name_row else s["name"]
@@ -236,7 +263,7 @@ def modules(user: dict = Depends(security.current_user)):
 
 
 @app.get("/submodules/{sid}")
-def submodule(sid: str, user: dict = Depends(security.current_user)):
+def submodule(sid: str, lang: str = "en", user: dict = Depends(security.current_user)):
     if not re.match(r"^\d+$", sid):
         raise HTTPException(404, "not found")
     c = conn()
@@ -266,6 +293,13 @@ def submodule(sid: str, user: dict = Depends(security.current_user)):
                     "ftype": f["ftype"] or ""}
         return {"id": f["src_id"], "name": f["name"], "kind": "none", "ftype": ""}
 
+    # video resolution: a real link wins; otherwise a language-matched
+    # stand-in from the cached pool (see resolve_fallback_video)
+    video_id, video_source = s["video_id"], s["video_source"]
+    if not video_id:
+        lang = lang if lang in config.LANGS else "en"
+        video_id = resolve_fallback_video(c, sid, lang)
+        video_source = "fallback:" + lang
     units = [{"id": u["ext_id"], "name": u["name"],
               "files": [_file_out(f) for f in files_by_unit.get(u["ext_id"], [])]}
              for u in urows]
@@ -285,7 +319,7 @@ def submodule(sid: str, user: dict = Depends(security.current_user)):
     c.close()
     return {
         "id": s["ext_id"], "name": s["name"], "module_id": m["ext_id"], "module_name": m["name"],
-        "est_min": s["est_min"], "video_id": s["video_id"], "video_source": s["video_source"],
+        "est_min": s["est_min"], "video_id": video_id, "video_source": video_source,
         "video_title": s["video_title"], "resources": resources, "units": units,
         "doc_required_seconds": doc_required_seconds(s["est_min"]),
     }
