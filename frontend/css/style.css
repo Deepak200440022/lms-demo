@@ -950,3 +950,37 @@ body.bot-focus .bot-stage { height: min(46vh, 430px); }
 }
 /* the procedural Rick is original work — no third-party model credit needed */
 .bot-stage.mode-proc .stage-attrib { display: none; }
+
+/* =========================================================
+ * minimal view tabs — one thing on screen at a time
+ * (Video / Document / AI Buddy), segmented-control style
+ * ========================================================= */
+.view-tabs {
+  display: flex; gap: 4px; width: max-content; margin: 0 0 12px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 4px;
+}
+.vtab {
+  display: flex; align-items: center; gap: 2px; border: 0; cursor: pointer;
+  background: transparent; color: var(--text-dim); font-weight: 700;
+  font-size: 12.5px; padding: 7px 14px; border-radius: 9px; transition: 0.15s;
+}
+.vtab:hover:not(:disabled) { color: var(--text); }
+.vtab.active {
+  background: var(--grad); color: #fff;
+  box-shadow: 0 3px 12px rgba(139, 92, 246, 0.4);
+}
+.vtab:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ---- compact gate strip (replaces three big cards + banner) ---- */
+#gate-tracker { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+#gate-tracker .gate-any-hint {
+  order: 9; flex: 1 1 100%; background: none; border: 0;
+  padding: 0 2px; margin: 0; font-size: 11px; color: var(--text-faint);
+}
+#gate-tracker .gate-card { flex: 1 1 210px; padding: 8px 12px; border-radius: 12px; gap: 10px; }
+#gate-tracker .gate-ring { width: 30px; height: 30px; }
+#gate-tracker .gate-meta h4 { font-size: 12px; }
+#gate-tracker .gate-meta p { display: none; }
+#gate-tracker .gate-status { margin-top: 2px; font-size: 9.5px; }
+.gp-extra { font-size: 10.5px; font-weight: 700; }

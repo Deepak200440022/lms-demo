@@ -87,6 +87,12 @@ const Player = (function () {
         </aside>
 
         <div class="play-main">
+          <div class="view-tabs" id="view-tabs" role="tablist">
+            <button class="vtab" id="vtab-video" role="tab">▶&nbsp;<span>${esc(Lang.t("tab_video"))}</span></button>
+            <button class="vtab" id="vtab-doc" role="tab">📄&nbsp;<span>${esc(Lang.t("tab_doc"))}</span></button>
+            <button class="vtab" id="vtab-bot" role="tab">🤖&nbsp;<span>${esc(Lang.t("tab_bot"))}</span></button>
+          </div>
+
           <div class="file-nav">
             <div class="fn-info">
               <span class="fn-unit"><span data-i18n="unit">${esc(Lang.t("unit"))}</span>: <b id="fn-unit"></b></span>
@@ -175,6 +181,18 @@ const Player = (function () {
     // one scroll listener for the (persistent) doc container
     const docBody = $("doc-body");
     if (docBody) docBody.addEventListener("scroll", onDocScroll, { passive: true });
+
+    // minimal view tabs — one thing on screen at a time
+    $("vtab-video")?.addEventListener("click", () => setMainMode("video"));
+    $("vtab-doc")?.addEventListener("click", () => setMainMode("doc"));
+    $("vtab-bot")?.addEventListener("click", () => Bot.openPanel());
+    const hasDoc = units.some(u => (u.files || []).some(isPdf));
+    const vdocTab = $("vtab-doc");
+    if (vdocTab) {
+      vdocTab.disabled = !hasDoc;
+      vdocTab.title = hasDoc ? Lang.t("tab_doc") : Lang.t("tab_doc_none");
+    }
+    syncTabs();
 
     renderUnits();
     updateFileNav();
@@ -559,8 +577,8 @@ const Player = (function () {
             <text x="26" y="33" text-anchor="middle" font-size="17">${st === "passed" ? "✓" : GATE_ICON[c.gate]}</text>
           </svg>
           <div class="gate-meta">
-            <h4>${esc(Lang.t("gate_" + c.gate))}</h4>
-            <p>${esc(c.desc)}${c.extra ? `<br><b style="color:var(--text);font-variant-numeric:tabular-nums">${esc(c.extra)}</b>` : ""}</p>
+            <h4>${esc(Lang.t("gate_" + c.gate))}${c.extra ? ` <b class="gp-extra">${esc(c.extra)}</b>` : ""}</h4>
+            <p class="gp-desc">${esc(c.desc)}</p>
             <div class="gate-status ${stCls}">${esc(stLabel)}</div>
           </div>
         </div>`;
@@ -593,6 +611,16 @@ const Player = (function () {
       const bar = $("doc-bar"); if (bar) bar.style.width = "0%";
       updateDocMeta();
     }
+    syncTabs();
+  }
+
+  /* keep the view tabs in sync: exactly one of video / doc / buddy lit */
+  function syncTabs() {
+    const focus = document.body.classList.contains("bot-focus");
+    const vt = $("vtab-video"), vd = $("vtab-doc"), vb = $("vtab-bot");
+    if (vt) vt.classList.toggle("active", !focus && !docOpen);
+    if (vd) vd.classList.toggle("active", !focus && docOpen);
+    if (vb) vb.classList.toggle("active", focus);
   }
 
   /* ---------------- transcript ---------------- */
@@ -915,7 +943,7 @@ const Player = (function () {
     } catch (_) {}
   });
 
-  return { mount, unmount, seekTo, fmtTime, refreshState, get sid() { return sid; } };
+  return { mount, unmount, seekTo, fmtTime, refreshState, syncTabs, get sid() { return sid; } };
 })();
 
 // bot.js calls this to refresh the gate tracker after an assessment pass

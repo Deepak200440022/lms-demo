@@ -79,10 +79,31 @@ def connect(path: str) -> ConnProxy:
 
 
 def install_serialization_middleware(app):
-    """Serialize every request through db.LOCK — one writer at a time per
-    service. POC traffic levels make this a non-issue and it removes every
-    read-modify-write race (gate state, token issuance, assessments)."""
+    """Serialize every request through REQUEST_LOCK — one writer at a time
+    per service. POC traffic levels make this a non-issue and it removes
+    every read-modify-write race (gate state, token issuance, assessments).
+
+    IMPORTANT: the lock must NOT be acquired with a plain `with` on the
+    event-loop thread — blocking there stalls every other coroutine
+    (healthz, heartbeats) behind the in-flight request and, under
+    concurrent load, turns a slow write into a 30s+ queue of 504s.
+    Acquisition happens in an executor thread with a bounded timeout;
+    a request that can't get the lock in time fails fast with 503
+    instead of hanging the whole service."""
+    import asyncio
+
     @app.middleware("http")
     async def _serialize(request, call_next):
-        with REQUEST_LOCK:
+        loop = asyncio.get_running_loop()
+
+        def _try_acquire():
+            return REQUEST_LOCK.acquire(timeout=8)
+
+        ok = await loop.run_in_executor(None, _try_acquire)
+        if not ok:
+            from fastapi import HTTPException
+            raise HTTPException(503, "server busy, retry shortly")
+        try:
             return await call_next(request)
+        finally:
+            REQUEST_LOCK.release()

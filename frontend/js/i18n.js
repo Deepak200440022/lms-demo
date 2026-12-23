@@ -50,6 +50,7 @@ const I18N = {
     // doc gate
     doc_scroll: "Scrolled", doc_time: "Reading time", doc_hint: "Scroll to the end and stay with it — both are required.",
     gate_any_hint: "Pass ANY one of the three — video, reading, or the AI assessment — to unlock the next unit.",
+    tab_video: "Video", tab_doc: "Document", tab_bot: "AI Buddy", tab_doc_none: "No document in this unit",
     // bot
     bot_title: "Study buddy", bot_open: "Ask the study buddy",
     bot_scope: "I only know about the unit you have open.",
@@ -108,6 +109,7 @@ const I18N = {
     lesson: "పాఠం", external_link: "వనరును తెరవండి", program_file: "పూర్తి కార్యక్రమంలో భాగం",
     doc_scroll: "స్క్రోల్ అయింది", doc_time: "పఠన సమయం", doc_hint: "చివరివరకు స్క్రోల్ చేసి అలాగే ఉండండి — రెండూ అవసరం.",
     gate_any_hint: "తదుపరి యూనిట్ అన్‌లాక్ చేయడానికి వీడియో, పఠనం లేదా AI మదింపు — మూడింటిలో ఏదో ఒకటి పాస్ చేయండి.",
+    tab_video: "వీడియో", tab_doc: "డాక్యుమెంట్", tab_bot: "AI మిత్రుడు", tab_doc_none: "ఈ యూనిట్‌లో డాక్యుమెంట్ లేదు",
     bot_title: "స్టడీ మిత్రుడు", bot_open: "స్టడీ మిత్రుడిని అడగండి",
     bot_scope: "నేను మీరు తెరిచిన యూనిట్ గురించి మాత్రమే తెలుసు.",
     bot_summarize: "ఈ యూనిట్ సారాంశం", bot_assessment: "మదింపు ప్రారంభించండి",
@@ -164,6 +166,7 @@ const I18N = {
     lesson: "ಪಾಠ", external_link: "ಸಂಪನ್ಮೂಲ ತೆರೆಯಿರಿ", program_file: "ಪೂರ್ಣ ಕಾರ್ಯಕ್ರಮದ ಭಾಗ",
     doc_scroll: "ಸ್ಕ್ರೋಲ್ ಆಗಿದೆ", doc_time: "ಓದುವ ಸಮಯ", doc_hint: "ಕೊನೆಯವರೆಗೆ ಸ್ಕ್ರೋಲ್ ಮಾಡಿ ಅದೇ ಇರಿ — ಎರಡೂ ಅಗತ್ಯ.",
     gate_any_hint: "ಮುಂದಿನ ಘಟಕ ಅನ್‌ಲೋಕ್ ಮಾಡಲು ವೀಡಿಯೊ, ಓದು ಅಥವಾ AI ಮೌಲ್ಯಮಾಪನ — ಮೂರರಲ್ಲಿ ಯಾವುದಾದರೂ ಒಂದನ್ನು ಪಾಸ್ ಮಾಡಿ.",
+    tab_video: "ವೀಡಿಯೊ", tab_doc: "ಡಾಕ್ಯುಮೆಂಟ್", tab_bot: "AI ಸಂಗಾತಿ", tab_doc_none: "ಈ ಘಟಕದಲ್ಲಿ ಡಾಕ್ಯುಮೆಂಟ್ ಇಲ್ಲ",
     bot_title: "ಅಧ್ಯಯನ ಸಂಗಾತಿ", bot_open: "ಅಧ್ಯಯನ ಸಂಗಾತಿಯನ್ನು ಕೇಳಿ",
     bot_scope: "ನಾನು ನೀವು ತೆರೆದಿರುವ ಘಟಕದ ಬಗ್ಗೆ ಮಾತ್ರ ತಿಳಿದಿದ್ದೇನೆ.",
     bot_summarize: "ಈ ಘಟಕದ ಸಾರಾಂಶ", bot_assessment: "ಮೌಲ್ಯಮಾಪನ ಪ್ರಾರಂಭಿಸಿ",
@@ -220,6 +223,7 @@ const I18N = {
     lesson: "પાઠ", external_link: "સંસાધન ખોલો", program_file: "પૂર્ણ કાર્યક્રમનો ભાગ",
     doc_scroll: "સ્ક્રોલ થયું", doc_time: "વાંચન સમય", doc_hint: "અંત સુધી સ્ક્રોલ કરો અને ટકો — બંને જરૂરી છે.",
     gate_any_hint: "આગળની યૂનિટ અનલૉક કરવા વીડિયો, વાંચન અથવા AI મૂલ્યાંકન — ત્રણમાંથી એક પણ પાસ કરો.",
+    tab_video: "વિડિઓ", tab_doc: "દસ્તાવેજ", tab_bot: "AI સાથી", tab_doc_none: "આ યૂનિટમાં કોઈ દસ્તાવેજ નથી",
     bot_title: "અભ્યાસ સાથી", bot_open: "અભ્યાસ સાથીને પૂછો",
     bot_scope: "હું માત્ર તમે ખોલેલા યૂનિટ વિશે જ જાણું છું.",
     bot_summarize: "આ યૂનિટનો સારાંશ", bot_assessment: "મૂલ્યાંકન શરૂ કરો",

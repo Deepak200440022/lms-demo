@@ -709,6 +709,7 @@ const Bot = (function () {
     // focus mode: the model is the ONLY thing on screen (video/doc/course
     // UI hidden until the panel is closed)
     document.body.classList.add("bot-focus");
+    if (typeof Player !== "undefined" && Player.syncTabs) Player.syncTabs();
     document.getElementById("bot-input").focus();
   }
 
@@ -716,6 +717,7 @@ const Bot = (function () {
     if (!panelEl) return;
     panelEl.classList.remove("open");
     document.body.classList.remove("bot-focus");
+    if (typeof Player !== "undefined" && Player.syncTabs) Player.syncTabs();
   }
 
   /* ================= messages ================= */
