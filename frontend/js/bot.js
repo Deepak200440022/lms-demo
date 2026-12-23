@@ -47,7 +47,10 @@ const Bot = (function () {
     requestAnimationFrame(avatarTick);
     fetch("vendor/rick.glb", { method: "HEAD" })
       .then(r => {
-        if (r.ok && window.THREE && window.THREE.GLTFLoader) initGlb(slot, stage);
+        // nginx try_files can answer 200 + HTML for missing files —
+        // only treat a non-HTML response as a real GLB
+        const ct = (r.headers.get("content-type") || "").toLowerCase();
+        if (r.ok && !ct.includes("text/html") && window.THREE && window.THREE.GLTFLoader) initGlb(slot, stage);
         else initProc(slot, stage);
       })
       .catch(() => initProc(slot, stage));
@@ -85,7 +88,7 @@ const Bot = (function () {
       glb = { renderer, scene, camera, bones, t: 0 };
       avatarMode = "glb";
       stage.classList.add("mode-glb");
-    }, undefined, () => { canvas.remove(); glb = null; initEmbed(slot, stage); });
+    }, undefined, () => { canvas.remove(); glb = null; initProc(slot, stage); });
   }
 
   const bone = (...names) => {
@@ -164,7 +167,13 @@ const Bot = (function () {
   /* Fully hand-built + fully animated (no downloads, offline-safe):
    * idle breathing/sway, eye saccades + blinks, talk lip-sync with
    * brow raises and head nods, right-hand gestures, celebration
-   * jump-spin-wave when a gate passes.                              */
+   * jump-spin-wave when a gate passes — plus the signature Rick &
+   * Morty moves: a swirling green portal backdrop, materialize
+   * entrance, random dimension hops with particle bursts, the
+   * canonical mid-thought burp (gas + camera shake + comic bubble),
+   * a glowing portal gun in the right hand, a Pickle Rick tint
+   * easter egg, and WUBBA LUBBA DUB DUB floating text on passes.
+   * Clicking the Rick pokes him into reacting.                       */
 
   function initProc(slot, stage) {
     if (avatarMode) return;
@@ -176,19 +185,27 @@ const Bot = (function () {
       renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
     } catch (e) { canvas.remove(); initEmbed(slot, stage); return; }
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    renderer.setSize(230, 230, false);
+    const fitAvatar = () => {
+      const w = slot.clientWidth || 230, h = slot.clientHeight || 230;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    };
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 40);
-    camera.position.set(0, 0.3, 4.2);
-    camera.lookAt(0, 0.25, 0);
+    camera.position.set(0, -0.05, 6.4);
+    camera.lookAt(0, -0.25, 0);
+    fitAvatar();
+    window.addEventListener("resize", fitAvatar);
+    if (window.ResizeObserver) new ResizeObserver(fitAvatar).observe(slot);
 
-    scene.add(new THREE.AmbientLight(0xcdd8ff, 0.75));
-    const key = new THREE.DirectionalLight(0xfff1dc, 1.6); key.position.set(2.5, 3, 4); scene.add(key);
+    scene.add(new THREE.AmbientLight(0xcdd8ff, 0.45));
+    const key = new THREE.DirectionalLight(0xfff1dc, 1.15); key.position.set(2.5, 3, 4); scene.add(key);
     const rim = new THREE.DirectionalLight(0x22d3ee, 1.35); rim.position.set(-3, 2, -2.5); scene.add(rim);
     const fill = new THREE.PointLight(0x8b5cf6, 0.8, 25); fill.position.set(-2, -1, 3); scene.add(fill);
 
-    const skin = new THREE.MeshStandardMaterial({ color: 0xd8c3a0, roughness: 0.6, metalness: 0.03 });
+    const skin = new THREE.MeshStandardMaterial({ color: 0xcfae83, roughness: 0.6, metalness: 0.03 });
     const coat = new THREE.MeshStandardMaterial({ color: 0xf5f7fc, roughness: 0.45, metalness: 0.06 });
     const hairM = new THREE.MeshStandardMaterial({ color: 0xc6e6f2, roughness: 0.4, metalness: 0.1 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x27304a, roughness: 0.55 });
@@ -249,17 +266,17 @@ const Bot = (function () {
     }
 
     // unibrow
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.09, 0.1), dark);
-    brow.position.set(0, 0.16, 0.44); brow.rotation.x = -0.15; head.add(brow);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.1, 0.1), ink);
+    brow.position.set(0, 0.18, 0.44); brow.rotation.x = -0.15; head.add(brow);
 
     // eyes (sclera + pupil; blink = squash the group)
     const eyes = [];
     for (const x of [-0.19, 0.19]) {
       const g = new THREE.Group(); g.position.set(x, 0.02, 0.42);
-      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.125, 18, 18), white);
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.14, 18, 18), white);
       sclera.scale.set(1, 1.15, 0.7); g.add(sclera);
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12), ink);
-      pupil.position.set(0, 0, 0.09); g.add(pupil);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), ink);
+      pupil.position.set(0, 0, 0.1); g.add(pupil);
       head.add(g); eyes.push({ g, pupil });
     }
 
@@ -268,10 +285,137 @@ const Bot = (function () {
     mouth.position.set(0, -0.26, 0.44); mouth.scale.set(1.15, 0.28, 0.4); head.add(mouth);
 
     scene.add(root);
+
+    /* ---- signature-move FX (Rick & Morty): portal backdrop, portal gun,
+     * one-shot particle bursts, comic speech bubble ---- */
+    const portal = new THREE.Group();
+    portal.position.set(0, 0.15, -1.7);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x7cff4f, transparent: true, opacity: 0 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.085, 12, 72), ringMat);
+    const ring2Mat = new THREE.MeshBasicMaterial({ color: 0xd9ffb3, transparent: true, opacity: 0 });
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.28, 0.04, 10, 72), ring2Mat);
+    portal.add(ring, ring2);
+    const VN = 240, vpos = new Float32Array(VN * 3), vseed = [];
+    for (let i = 0; i < VN; i++) {
+      vseed.push({ a: Math.random() * Math.PI * 2, r: 0.25 + Math.random() * 1.05,
+                   sp: 0.4 + Math.random() * 1.3, z: (Math.random() - 0.5) * 0.25 });
+    }
+    const vgeo = new THREE.BufferGeometry();
+    vgeo.setAttribute("position", new THREE.BufferAttribute(vpos, 3));
+    const vmat = new THREE.PointsMaterial({ color: 0xaaff62, size: 0.075, transparent: true,
+      opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const vortex = new THREE.Points(vgeo, vmat);
+    portal.add(vortex);
+    scene.add(portal);
+
+    // the portal gun, welded to the right hand (tip glows while talking)
+    const gun = new THREE.Group();
+    const gunBody = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.36, 12),
+      new THREE.MeshStandardMaterial({ color: 0x9aa3b5, roughness: 0.3, metalness: 0.75 }));
+    gunBody.rotation.x = Math.PI / 2;
+    const gunGlow = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0x7cff4f, transparent: true, opacity: 0.9 }));
+    gunGlow.position.z = 0.22;
+    const gunRing = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 8, 20),
+      new THREE.MeshBasicMaterial({ color: 0x7cff4f, transparent: true, opacity: 0.8 }));
+    gunRing.position.z = 0.16;
+    gun.add(gunBody, gunGlow, gunRing);
+    gun.position.set(0, -0.58, 0.1);
+    gun.rotation.x = -0.2;
+    armR.elbow.add(gun);
+
+    // one-shot particle bursts (teleport flash, burp gas, portal pop)
+    const BN = 90, bpos = new Float32Array(BN * 3), bvel = new Float32Array(BN * 3);
+    const bgeo = new THREE.BufferGeometry();
+    bgeo.setAttribute("position", new THREE.BufferAttribute(bpos, 3));
+    const bmat = new THREE.PointsMaterial({ color: 0x7cff4f, size: 0.09, transparent: true,
+      opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const burstObj = new THREE.Points(bgeo, bmat);
+    scene.add(burstObj);
+
+    // comic speech bubble over the stage
+    const bubble = document.createElement("div");
+    bubble.className = "fx-bubble";
+    stage.appendChild(bubble);
+
+    // poke the Rick: he reacts (burp / pickle / dimension hop / quip)
+    canvas.addEventListener("click", () => {
+      if (!three) return;
+      const roll = Math.random();
+      if (roll < 0.3) doBurp();
+      else if (roll < 0.55) doPickle();
+      else if (roll < 0.75) doTeleport();
+      else showBubble(["OI!", "WUBBA LUBBA DUB DUB!", "MORTY, RUN!", "GET THAT PARKOUR!"][Math.floor(Math.random() * 4)]);
+    });
+
     three = { renderer, scene, camera, root, torso, head, eyes, mouth, brow, spikes,
-              armL, armR, t: 0, blink: 0, sac: 0, sacT: 0 };
+              armL, armR, t: 0, blink: 0, sac: 0, sacT: 0,
+              gun, gunGlow, gunRing,
+              portal: { ring, ringMat, ring2, ring2Mat, vortex, vmat, vseed, vgeo },
+              burst: { obj: burstObj, mat: bmat, vel: bvel, life: 0 },
+              mats: { skin, coat, hair: hairM },
+              colors: {
+                skin: new THREE.Color(0xcfae83), coat: new THREE.Color(0xf5f7fc), hair: new THREE.Color(0xc6e6f2),
+                skinP: new THREE.Color(0x7fa339), coatP: new THREE.Color(0xa9c46c), hairP: new THREE.Color(0x517d2c),
+              },
+              fx: { enter: 60, flash: 1, tele: 0, teleX: 0, teleDone: false, burp: 0, pickle: 0,
+                    nextBurp: 700 + Math.random() * 900, nextTele: 1600 + Math.random() * 2000, shake: 0 } };
     avatarMode = "proc";
     stage.classList.add("mode-proc");
+  }
+
+  /* ---- signature-move triggers (module scope) ---- */
+  let bubbleTimer = null;
+
+  function showBubble(text, ms = 1500) {
+    const stage = document.getElementById("bot-stage");
+    const b = stage && stage.querySelector(".fx-bubble");
+    if (!b) return;
+    b.textContent = text;
+    b.classList.remove("show");
+    void b.offsetWidth;               // restart the pop animation
+    b.classList.add("show");
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => b.classList.remove("show"), ms);
+  }
+
+  function spawnBurst(x, y, z) {
+    if (!three) return;
+    const B = three.burst, pos = B.obj.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const a = Math.random() * Math.PI * 2, e = (Math.random() - 0.5) * Math.PI;
+      const sp = 0.04 + Math.random() * 0.09;
+      B.vel[i * 3] = Math.cos(a) * Math.cos(e) * sp;
+      B.vel[i * 3 + 1] = Math.sin(e) * sp + 0.03;
+      B.vel[i * 3 + 2] = Math.sin(a) * Math.cos(e) * sp * 0.6;
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate = true;
+    B.life = 45; B.mat.opacity = 1;
+  }
+
+  function doBurp() {
+    if (!three) return;
+    three.fx.burp = 70;
+    three.fx.shake = 14;
+    three.fx.flash = Math.max(three.fx.flash, 0.7);
+    spawnBurst(three.root.position.x, 0.25, 0.5);
+    showBubble("URRP!!");
+  }
+
+  function doTeleport() {
+    if (!three || three.fx.tele > 0) return;
+    three.fx.tele = 46;
+    three.fx.teleDone = false;
+    three.fx.teleX = (Math.random() - 0.5) * 1.1;
+    three.fx.flash = 1;
+    spawnBurst(three.root.position.x, 0.2, 0.2);
+  }
+
+  function doPickle() {
+    if (!three) return;
+    three.fx.pickle = 170;
+    showBubble("I'M PICKLE RICK!", 2300);
   }
 
   function tickProc() {
@@ -313,7 +457,7 @@ const Bot = (function () {
     } else if (talking) {
       // lip-sync + brow raise + nod + right-hand gesture
       mouth.scale.set(1.15, 0.28 + Math.abs(Math.sin(t * 13)) * 1.5, 0.4);
-      brow.position.y = 0.16 + Math.abs(Math.sin(t * 6.5)) * 0.03;
+      brow.position.y = 0.18 + Math.abs(Math.sin(t * 6.5)) * 0.03;
       head.rotation.x += Math.sin(t * 6.5) * 0.03;
       armR.shoulder.rotation.x = -0.5 + Math.sin(t * 6) * 0.25;
       armR.shoulder.rotation.z = -0.45;
@@ -321,7 +465,7 @@ const Bot = (function () {
     } else {
       // ease everything back to the idle pose
       mouth.scale.y += (0.28 - mouth.scale.y) * 0.2;
-      brow.position.y += (0.16 - brow.position.y) * 0.2;
+      brow.position.y += (0.18 - brow.position.y) * 0.2;
       armR.shoulder.rotation.x += (0 - armR.shoulder.rotation.x) * 0.1;
       armR.shoulder.rotation.z += (0.16 - armR.shoulder.rotation.z) * 0.1;
       armR.elbow.rotation.x += (-0.12 - armR.elbow.rotation.x) * 0.1;
@@ -329,6 +473,107 @@ const Bot = (function () {
       armL.shoulder.rotation.z += (-0.16 - armL.shoulder.rotation.z) * 0.1;
       armL.elbow.rotation.x += (-0.12 - armL.elbow.rotation.x) * 0.1;
     }
+
+    /* --- signature moves: portal backdrop, entrance, teleport, burp, pickle --- */
+    const fx = three.fx, P = three.portal, C = three.colors, M = three.mats;
+    fx.flash *= 0.93;
+
+    // portal backdrop: swirl + pulse, brighter on every flash
+    P.ring.rotation.z += 0.008 + fx.flash * 0.12;
+    P.ring2.rotation.z -= 0.014 + fx.flash * 0.1;
+    P.ringMat.opacity = 0.30 + fx.flash * 0.65;
+    P.ring2Mat.opacity = 0.18 + fx.flash * 0.5;
+    P.vmat.opacity = 0.22 + fx.flash * 0.7;
+    const vpos = P.vgeo.attributes.position;
+    for (let i = 0; i < P.vseed.length; i++) {
+      const s = P.vseed[i];
+      s.a += 0.015 * s.sp * (1 + fx.flash * 3);
+      vpos.setXYZ(i, Math.cos(s.a) * s.r, Math.sin(s.a) * s.r * 0.92,
+                    s.z + Math.sin(t * 2 + i) * 0.05);
+    }
+    vpos.needsUpdate = true;
+
+    // particle bursts
+    if (three.burst.life > 0) {
+      three.burst.life--;
+      const bp = three.burst.obj.geometry.attributes.position;
+      for (let i = 0; i < bp.count; i++) {
+        bp.setXYZ(i, bp.getX(i) + three.burst.vel[i * 3],
+                       bp.getY(i) + three.burst.vel[i * 3 + 1],
+                       bp.getZ(i) + three.burst.vel[i * 3 + 2]);
+      }
+      bp.needsUpdate = true;
+      three.burst.mat.opacity = three.burst.life / 45;
+    }
+
+    // entrance: Rick materializes out of the portal (elastic scale-in)
+    if (fx.enter > 0) {
+      fx.enter--;
+      const k = 1 - fx.enter / 60;
+      const s = k >= 1 ? 1 : Math.pow(2, -10 * k) * Math.sin((k * 10 - 0.75) * (2 * Math.PI / 3)) + 1;
+      root.scale.setScalar(Math.max(0.001, s));
+    }
+
+    // random dimension hop: vanish in a green flash, reappear elsewhere
+    fx.nextTele -= 1;
+    if (fx.nextTele < 0 && fx.tele === 0 && fx.enter === 0) { doTeleport(); fx.nextTele = 1600 + Math.random() * 2000; }
+    if (fx.tele > 0) {
+      fx.tele--;
+      if (fx.tele > 26) {
+        root.scale.setScalar(Math.max(0.02, (fx.tele - 26) / 20));
+        root.rotation.y += 0.25;
+      } else {
+        if (!fx.teleDone) {
+          fx.teleDone = true;
+          root.position.x = fx.teleX;
+        three.fx.flash = 1;
+          spawnBurst(fx.teleX, 0.2, 0.2);
+        }
+        const k = 1 - fx.tele / 26;
+        root.scale.setScalar(Math.max(0.02, Math.pow(2, -8 * k) * Math.sin((k * 8 - 0.75) * (2 * Math.PI / 3)) + 1));
+      }
+    }
+
+    // the burp: head back, eyes squeezed, mouth wide, chest puff, gas, shake
+    fx.nextBurp -= 1;
+    if (fx.nextBurp < 0 && fx.burp === 0 && celebrating === 0) { doBurp(); fx.nextBurp = 700 + Math.random() * 900; }
+    if (fx.burp > 0) {
+      fx.burp--;
+      const p = 1 - fx.burp / 70, tilt = Math.sin(p * Math.PI);
+      head.rotation.x -= tilt * 0.5;
+      mouth.scale.set(1.15, 0.28 + tilt * 1.6, 0.4);
+      eyes.forEach(e => { e.g.scale.y = 0.12; });
+      torso.scale.x = torso.scale.z = 1 + tilt * 0.1;
+      if (fx.burp === 40) spawnBurst(root.position.x, 0.25, 0.5);
+    } else {
+      torso.scale.x += (1 - torso.scale.x) * 0.2;
+      torso.scale.z = torso.scale.x;
+    }
+
+    // pickle rick: the whole rig tints green, wobbles, then eases back
+    if (fx.pickle > 0) {
+      fx.pickle--;
+      const f = fx.pickle > 130 ? (170 - fx.pickle) / 40 : fx.pickle < 40 ? fx.pickle / 40 : 1;
+      M.skin.color.copy(C.skin).lerp(C.skinP, f);
+      M.coat.color.copy(C.coat).lerp(C.coatP, f);
+      M.hair.color.copy(C.hair).lerp(C.hairP, f);
+      root.rotation.z += Math.sin(t * 14) * 0.03 * f;
+    }
+
+    // camera shake while the burp lands
+    if (fx.shake > 0.3) {
+      camera.position.x = (Math.random() - 0.5) * fx.shake * 0.012;
+      camera.position.y = -0.05 + (Math.random() - 0.5) * fx.shake * 0.012;
+      fx.shake *= 0.88;
+    } else if (camera.position.x !== 0 || camera.position.y !== -0.05) {
+      camera.position.x += (0 - camera.position.x) * 0.3;
+      camera.position.y += (-0.05 - camera.position.y) * 0.3;
+    }
+
+    // portal gun: tip pulses while talking, twirls during the celebration
+    three.gunGlow.scale.setScalar(talking ? 1 + Math.abs(Math.sin(t * 10)) * 0.4 : 0.8 + Math.sin(t * 3) * 0.12);
+    three.gunRing.rotation.z += talking ? 0.2 : 0.05;
+    if (celebrating > 0) three.gun.rotation.z += 0.35;
 
     renderer.render(scene, camera);
   }
@@ -352,8 +597,20 @@ const Bot = (function () {
     const stage = document.getElementById("bot-stage");
     if (stage) {
       stage.classList.add("celebrate");
+      // the crystal-dance catchphrase, floating over the stage
+      ["WUBBA", "LUBBA", "DUB DUB!"].forEach((w, i) => {
+        const s = document.createElement("span");
+        s.className = "fx-wubba";
+        s.textContent = w;
+        s.style.left = (16 + i * 27) + "%";
+        s.style.top = (22 + (i % 2) * 20) + "%";
+        s.style.animationDelay = (i * 0.28) + "s";
+        stage.appendChild(s);
+        setTimeout(() => s.remove(), 2800);
+      });
       setTimeout(() => stage.classList.remove("celebrate"), 2100);
     }
+    if (three) { three.fx.flash = 1; spawnBurst(0, 0.2, 0.3); }
   }
 
   /* ================= panel ================= */
@@ -400,7 +657,8 @@ const Bot = (function () {
     dockEl.addEventListener("click", openPanel);
     document.body.appendChild(dockEl);
 
-    panelEl.querySelector("#bh-close").addEventListener("click", () => panelEl.classList.remove("open"));
+    panelEl.querySelector("#bh-close").addEventListener("click", closePanel);
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closePanel(); });
     panelEl.querySelector("#bh-clear").addEventListener("click", clearChat);
     document.getElementById("q-summary").addEventListener("click", doSummary);
     document.getElementById("q-assess").addEventListener("click", startAssessment);
@@ -446,8 +704,18 @@ const Bot = (function () {
 
   function openPanel() {
     if (!panelEl) return;
+    if (panelEl.classList.contains("open")) { closePanel(); return; }
     panelEl.classList.add("open");
+    // focus mode: the model is the ONLY thing on screen (video/doc/course
+    // UI hidden until the panel is closed)
+    document.body.classList.add("bot-focus");
     document.getElementById("bot-input").focus();
+  }
+
+  function closePanel() {
+    if (!panelEl) return;
+    panelEl.classList.remove("open");
+    document.body.classList.remove("bot-focus");
   }
 
   /* ================= messages ================= */

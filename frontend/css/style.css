@@ -901,3 +901,52 @@ html[data-theme="light"] .side { box-shadow: 0 2px 10px rgba(16, 24, 40, 0.06); 
 .side-list > * { flex: none; }
 .qc-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .qc-meta span { white-space: nowrap; }
+
+/* =========================================================
+ * focus mode — ONE thing on screen at a time: when the AI
+ * model panel is open, the course UI (topbar, page, dock)
+ * hides and the model takes the stage; closing restores the
+ * previous view (video or doc) exactly as it was.
+ * ========================================================= */
+body.bot-focus .topbar,
+body.bot-focus .page { display: none !important; }
+body.bot-focus .bot-dock { display: none !important; }
+body.bot-focus .bot-panel {
+  right: 50%; bottom: 50%;
+  transform: translate(50%, 50%) scale(1);
+  width: min(880px, 94vw);
+  height: min(86vh, 900px);
+  max-height: 86vh;
+}
+body.bot-focus .bot-stage { height: min(46vh, 430px); }
+
+/* =========================================================
+ * Rick & Morty signature-move FX overlays (see bot.js)
+ * ========================================================= */
+.fx-bubble {
+  position: absolute; left: 50%; top: 14%; translate: -50% 0; z-index: 6;
+  font-weight: 900; letter-spacing: 0.08em; font-size: 15px; color: #eaffd8;
+  background: rgba(18, 40, 10, 0.88); border: 2px solid #7cff4f; border-radius: 14px;
+  padding: 6px 16px; opacity: 0; pointer-events: none;
+  box-shadow: 0 0 18px rgba(124, 255, 79, 0.45);
+}
+.fx-bubble.show { animation: bubblePop 1.5s ease-out forwards; }
+@keyframes bubblePop {
+  0% { opacity: 0; transform: scale(0.4); }
+  12% { opacity: 1; transform: scale(1.18); }
+  24% { transform: scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: scale(0.92) translateY(-10px); }
+}
+.fx-wubba {
+  position: absolute; z-index: 6; color: #7cff4f; font-weight: 900; font-size: 13px;
+  letter-spacing: 0.1em; text-shadow: 0 0 14px rgba(124, 255, 79, 0.9);
+  animation: wubbaFloat 2s ease-out forwards; pointer-events: none;
+}
+@keyframes wubbaFloat {
+  0% { opacity: 0; transform: translateY(8px) scale(0.6) rotate(-8deg); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-52px) scale(1.2) rotate(9deg); }
+}
+/* the procedural Rick is original work — no third-party model credit needed */
+.bot-stage.mode-proc .stage-attrib { display: none; }
