@@ -99,14 +99,14 @@ def fetch_and_build() -> dict:
         if seid not in subs:
             subs[seid] = {"ext_id": seid, "module_ext_id": meid,
                           "name": rec.get("SubModuleName") or f"Unit {seid}",
-                          "sort": int(rec.get("SortingOrder") or rec.get("SubModuleID") or 0),
+                          "sort": int(rec.get("SubModuleID") or 0),
                           "est_min": float(rec.get("EstimatedTime") or 0)}
         if ueid and ueid != "None":
             ukey = f"{seid}:{ueid}"
             if ukey not in units:
                 units[ukey] = {"ext_id": ukey, "submodule_ext_id": seid,
                                "name": rec.get("UnitName") or f"Part {ueid}",
-                               "sort": int(rec.get("SortingOrder") or 0)}
+                               "sort": int(ueid) if str(ueid).isdigit() else 0}
         c.execute("INSERT OR REPLACE INTO files (ext_id, submodule_ext_id, unit_ext_id, src_id, "
                   "name, ftype, path, sort) VALUES (?,?,?,?,?,?,?,?)",
                   (f"{seid}:{rec.get('FileID')}", seid,
@@ -129,7 +129,7 @@ def fetch_and_build() -> dict:
     # ---- video assignment: real YouTube links first, then curated demo pool ----
     real_pool: list[str] = []
     for seid, s in subs.items():
-        rows = c.execute("SELECT path FROM files WHERE submodule_ext_id=? ORDER BY sort", (seid,)).fetchall()
+        rows = c.execute("SELECT path FROM files WHERE submodule_ext_id=? ORDER BY sort, src_id", (seid,)).fetchall()
         vid = None
         for row in rows:
             vid = _yt_id(row["path"])
@@ -143,7 +143,7 @@ def fetch_and_build() -> dict:
     # global pool of real videos for demo stand-ins (thematic + known embeddable)
     pool = real_pool or FALLBACK_POOL
     demo_i = 0
-    for seid in sorted(subs, key=lambda x: (subs[x]["module_ext_id"], subs[x]["sort"])):
+    for seid in sorted(subs, key=lambda x: (int(subs[x]["module_ext_id"] or 0), subs[x]["sort"])):
         s = subs[seid]
         if s["video_source"] == "none":
             s["video_id"] = pool[demo_i % len(pool)]
@@ -179,15 +179,16 @@ def _startup():
 # ---------------------------------------------------------------- queries
 
 def _module_rows(c):
-    return c.execute("SELECT * FROM modules ORDER BY sort, ext_id").fetchall()
+    return c.execute("SELECT * FROM modules ORDER BY sort, CAST(ext_id AS INTEGER)").fetchall()
 
 
 def _submodule_rows(c, module_ext_id=None):
     if module_ext_id:
         return c.execute(
-            "SELECT * FROM submodules WHERE module_ext_id=? ORDER BY sort, ext_id",
+            "SELECT * FROM submodules WHERE module_ext_id=? ORDER BY sort, CAST(ext_id AS INTEGER)",
             (module_ext_id,)).fetchall()
-    return c.execute("SELECT * FROM submodules ORDER BY module_ext_id, sort, ext_id").fetchall()
+    return c.execute("SELECT * FROM submodules ORDER BY CAST(module_ext_id AS INTEGER), sort, "
+                     "CAST(ext_id AS INTEGER)").fetchall()
 
 
 @app.get("/modules")
@@ -225,10 +226,10 @@ def submodule(sid: str, user: dict = Depends(security.current_user)):
         raise HTTPException(404, "not found")
     m = c.execute("SELECT * FROM modules WHERE ext_id=?", (s["module_ext_id"],)).fetchone()
     # full hierarchy: units -> files (mirrors the original site's structure)
-    urows = c.execute("SELECT ext_id, name FROM units WHERE submodule_ext_id=? ORDER BY sort, ext_id",
+    urows = c.execute("SELECT ext_id, name FROM units WHERE submodule_ext_id=? ORDER BY sort",
                       (sid,)).fetchall()
     frows = c.execute("SELECT unit_ext_id, src_id, name, ftype, path FROM files "
-                      "WHERE submodule_ext_id=? ORDER BY sort", (sid,)).fetchall()
+                      "WHERE submodule_ext_id=? ORDER BY sort, src_id", (sid,)).fetchall()
     files_by_unit: dict[str, list] = {}
     for f in frows:
         files_by_unit.setdefault(f["unit_ext_id"], []).append(f)
@@ -422,7 +423,7 @@ def internal_tree(_: None = Depends(security.require_internal)):
     rows = c.execute(
         "SELECT s.ext_id, s.module_ext_id, s.name, s.est_min, s.video_id, s.video_source "
         "FROM submodules s JOIN modules m ON m.ext_id = s.module_ext_id "
-        "ORDER BY m.sort, s.sort, s.ext_id").fetchall()
+        "ORDER BY m.sort, s.sort, CAST(s.ext_id AS INTEGER)").fetchall()
     c.close()
     out = []
     for r in rows:

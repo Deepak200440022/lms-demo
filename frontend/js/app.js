@@ -22,6 +22,18 @@
     // topbar
     $("user-initial").textContent = (Store.user.full_name || Store.user.email || "?")[0].toUpperCase();
     $("user-name").textContent = Store.user.full_name || Store.user.email;
+    // theme toggle (persisted in localStorage; dark is the default)
+    const themeBtn = $("btn-theme");
+    const applyTheme = (th) => {
+      document.documentElement.dataset.theme = th;
+      if (themeBtn) themeBtn.textContent = th === "light" ? "☀️" : "🌙";
+      try { localStorage.setItem("sl_theme", th); } catch (_) {}
+    };
+    applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+    if (themeBtn) themeBtn.addEventListener("click", () => {
+      applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+    });
+
     const langSel = $("lang-select");
     langSel.value = Lang.current();
     langSel.addEventListener("change", async () => {

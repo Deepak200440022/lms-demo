@@ -131,11 +131,6 @@ const Player = (function () {
 
           <div class="gate-tracker" id="gate-tracker"></div>
 
-          <div class="tabs" id="p-tabs">
-            <button class="tab active" data-pane="transcript">💬 <span data-i18n="transcript">${esc(Lang.t("transcript"))}</span></button>
-            <button class="tab" data-pane="doc">📄 <span data-i18n="document">${esc(Lang.t("document"))}</span></button>
-          </div>
-
           <div class="pane" id="pane-transcript">
             <div class="pane-head">
               <h3 data-i18n="transcript">${esc(Lang.t("transcript"))}</h3>
@@ -144,12 +139,18 @@ const Player = (function () {
             <div class="tr-lines" id="tr-body"><div class="pane-empty">${esc(Lang.t("loading"))}</div></div>
           </div>
 
-          <div class="pane pane-rel" id="pane-doc" hidden>
-            <div class="doc-progress"><div id="doc-bar"></div></div>
-            <div class="pane-head">
-              <h3 id="doc-title">…</h3>
+          <!-- doc mode: the document is its OWN full-width view — title
+               card + the sheet itself, exactly like the original site's
+               per-file document page (no video stacked above it) -->
+          <div class="doc-view" id="doc-view" hidden>
+            <div class="doc-head-card">
+              <div class="doc-head-info">
+                <h3 id="doc-title">…</h3>
+                <div class="doc-meta" id="doc-meta"></div>
+              </div>
+              <span class="done-chip" id="doc-chip" hidden>✓ ${esc(Lang.t("done"))}</span>
             </div>
-            <div class="doc-meta" id="doc-meta"></div>
+            <div class="doc-progress"><div id="doc-bar"></div></div>
             <div class="doc-body" id="doc-body"></div>
           </div>
         </div>
@@ -162,7 +163,6 @@ const Player = (function () {
     $("fn-next").addEventListener("click", goNextUnit);
 
     wireControls();
-    wireTabs();
     wireProtection();
     wireTrSearch();
 
@@ -179,7 +179,9 @@ const Player = (function () {
     renderUnits();
     updateFileNav();
     loadTranscript();
-    loadDoc();
+    const cf0 = curFile ? ((units[curFile.u] || {}).files || [])[curFile.j] : null;
+    setMainMode(cf0 && isPdf(cf0) ? "doc" : "video");
+    if (docOpen) loadDoc();
     ensureYtApi(() => createPlayer());
     refreshState();
 
@@ -389,9 +391,12 @@ const Player = (function () {
     }
     if (vf) {
       curFile = vf;
+      setMainMode("video");
       loadVideo(files[vf.j].video_id);
     } else if (files.length) {
       curFile = { u: i, j: 0 };
+      const first = files[0];
+      setMainMode(isPdf(first) ? "doc" : "video");
     }
     renderUnits();
     updateFileNav();
@@ -408,8 +413,8 @@ const Player = (function () {
     if (f.kind === "video" && f.video_id) {
       loadVideo(f.video_id);
     } else if (f.kind === "file") {
-      if (/pdf/i.test(f.ftype || "") || /\.pdf$/i.test(f.name || "")) {
-        switchPane("doc");
+      if (isPdf(f)) {
+        setMainMode("doc");
         loadDoc();
       } else {
         toast(Lang.t("program_file"), "info");
@@ -564,19 +569,25 @@ const Player = (function () {
 
   /* ---------------- tabs & panes ---------------- */
 
-  function wireTabs() {
-    document.querySelectorAll("#p-tabs .tab").forEach(t => {
-      t.addEventListener("click", () => switchPane(t.dataset.pane));
-    });
-  }
+  const isPdf = (f) => !!f && f.kind === "file" &&
+    (/pdf/i.test(f.ftype || "") || /\.pdf$/i.test(f.name || ""));
 
-  function switchPane(name) {
-    document.querySelectorAll("#p-tabs .tab").forEach(t =>
-      t.classList.toggle("active", t.dataset.pane === name));
-    $("pane-transcript").hidden = name !== "transcript";
-    $("pane-doc").hidden = name !== "doc";
-    docOpen = (name === "doc");
-    if (docOpen) { maxScroll = 0; updateDocMeta(); }
+  /* The main pane shows ONE file at a time, like the original:
+   * "video" = player + transcript, "doc" = the document sheet itself. */
+  function setMainMode(mode) {
+    const isDoc = mode === "doc";
+    docOpen = isDoc;
+    const pv = $("player-card"), tr = $("pane-transcript"), dv = $("doc-view");
+    if (pv) pv.hidden = isDoc;
+    if (tr) tr.hidden = isDoc;
+    if (dv) dv.hidden = !isDoc;
+    if (isDoc) {
+      // pause playback so the video gate never accrues time while reading
+      if (ytReady && player && player.pauseVideo) { try { player.pauseVideo(); } catch (_) {} }
+      maxScroll = 0;
+      const bar = $("doc-bar"); if (bar) bar.style.width = "0%";
+      updateDocMeta();
+    }
   }
 
   /* ---------------- transcript ---------------- */
@@ -770,6 +781,8 @@ const Player = (function () {
       `<span>${esc(Lang.t("doc_scroll"))}: <b>${scrollPct}%</b> / ${esc(Lang.t("passed").toLowerCase())} ≥98%</span>` +
       `<span>${esc(Lang.t("doc_time"))}: <b>${elapsed}s</b> / ${required}s</span>` +
       `<span style="color:var(--text-faint)">${esc(Lang.t("doc_hint"))}</span>`;
+    const chip = $("doc-chip");
+    if (chip) chip.hidden = lastState.gates.doc.status !== "passed";
   }
 
   /* ---------------- content sidebar (units -> files, like the original) ---------------- */

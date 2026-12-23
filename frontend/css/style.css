@@ -766,3 +766,95 @@ input[type="range"].vol { width: 84px; flex: none; }
   .bot-panel { right: 12px; bottom: 88px; }
   .bot-dock { right: 14px; bottom: 14px; }
 }
+/* =========================================================
+ * document view — the doc is its own full-width sheet
+ * (mirrors the original site's per-file document page)
+ * ========================================================= */
+.doc-view {
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+}
+.doc-head-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.doc-head-info { min-width: 0; }
+.doc-head-info h3 { font-size: 16px; font-weight: 700; }
+.doc-view .doc-meta {
+  display: flex; gap: 16px; flex-wrap: wrap;
+  margin-top: 6px; font-size: 12px; color: var(--text-dim);
+}
+.doc-view .doc-progress { height: 4px; background: rgba(255, 255, 255, 0.08); }
+.doc-view .doc-body {
+  background: #ffffff;
+  color: #16203a;
+  padding: 28px clamp(18px, 4vw, 64px) 64px;
+  max-height: 64vh;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+.doc-view .doc-body h4 { color: #0e7490; }
+.doc-view .doc-body p { color: #3c4759; }
+.doc-view .doc-body .pdf-page { box-shadow: 0 6px 22px rgba(16, 24, 40, 0.18); }
+
+/* =========================================================
+ * theme toggle
+ * ========================================================= */
+.theme-toggle {
+  width: 36px; height: 36px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); font-size: 16px; line-height: 1;
+  display: grid; place-items: center;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.theme-toggle:hover { transform: scale(1.08); background: var(--surface-2); }
+
+/* =========================================================
+ * LIGHT THEME — one variable block flips the whole app
+ * ========================================================= */
+html[data-theme="light"] {
+  --bg: #eef2f8;
+  --bg-soft: #e3e9f2;
+  --surface: rgba(255, 255, 255, 0.78);
+  --surface-2: rgba(16, 24, 40, 0.05);
+  --border: rgba(16, 24, 40, 0.10);
+  --border-strong: rgba(16, 24, 40, 0.20);
+  --text: #101828;
+  --text-dim: #475467;
+  --text-faint: #8a94a6;
+  --accent: #0891b2;
+  --accent-2: #7c3aed;
+  --grad: linear-gradient(135deg, #06b6d4 0%, #7c3aed 100%);
+  --ok: #059669;
+  --warn: #b45309;
+  --bad: #dc2626;
+  --shadow: 0 18px 50px rgba(16, 24, 40, 0.14);
+}
+html[data-theme="light"] .bg-mesh {
+  background:
+    radial-gradient(45rem 30rem at 12% -10%, rgba(6, 182, 212, 0.10), transparent 60%),
+    radial-gradient(40rem 28rem at 95% 8%, rgba(124, 58, 237, 0.10), transparent 60%),
+    radial-gradient(50rem 36rem at 60% 110%, rgba(5, 150, 105, 0.06), transparent 60%),
+    var(--bg);
+}
+html[data-theme="light"] ::-webkit-scrollbar-thumb { background: rgba(16, 24, 40, 0.20); }
+html[data-theme="light"] .ring .ring-bg { stroke: rgba(16, 24, 40, 0.14); }
+html[data-theme="light"] .gate-ring .gr-bg { stroke: rgba(16, 24, 40, 0.14); }
+html[data-theme="light"] .module-progress { background: rgba(16, 24, 40, 0.10); }
+html[data-theme="light"] .unit-files { background: rgba(16, 24, 40, 0.03); }
+html[data-theme="light"] .mod-lock-banner,
+html[data-theme="light"] .gate-any-hint {
+  border-color: rgba(16, 24, 40, 0.18); background: rgba(16, 24, 40, 0.04);
+}
+html[data-theme="light"] .seek,
+html[data-theme="light"] input[type="range"] { background: rgba(16, 24, 40, 0.15); }
+html[data-theme="light"] .bot-stage {
+  background: linear-gradient(180deg, #e6ecf7 0%, #d3dcec 100%);
+}
+html[data-theme="light"] .bot-dock { box-shadow: 0 10px 30px rgba(16, 24, 40, 0.25); }
+html[data-theme="light"] .video-wrap, html[data-theme="light"] .player-card { border-color: rgba(16, 24, 40, 0.2); }

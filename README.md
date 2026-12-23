@@ -41,6 +41,51 @@ All state lives in SQLite on the server. The client is untrusted: nonces
 prevent heartbeat replay, OR-gate completion is decided server-side, and
 document serving checks unlock state before responding.
 
+## Structure, ordering & the document view
+
+- Hierarchy mirrored 1:1 from the source catalog: Module → SubModule →
+  Unit → File.
+- Ordering matches the original site exactly: modules by `ModuleID`,
+  submodules by `SubModuleID` (**numeric** — verified against the original
+  module page card order), units by `UnitID`, files inside a unit by
+  `SortingOrder` then `FileID`.
+- The main pane shows **one file at a time** (like the original): a video
+  file opens the protected player; a document file opens a **dedicated
+  full-width document view** (title card + the sheet), so documents are
+  never stacked under the video.
+- Documents are the program's **real PDFs**, proxied through media-svc
+  (unlock-gated) and rendered with pdf.js inside our own scroll container,
+  keeping the ≥98% scroll proof server-verifiable.
+- Empty placeholder units (e.g. "hlelo" in submodule 9) exist only in the
+  client's private DB (`api/dropdown/getUnitsWithFiles/{id}` needs their
+  session token). Every unit that has real content is shown; if empty
+  placeholders must be mirrored too, export that endpoint once and the
+  catalog ingest will consume it.
+
+## Avatar showpiece (animated Rick Sanchez)
+
+The study-buddy avatar is the product's centerpiece:
+
+1. **`frontend/vendor/rick.glb`** (optional) — the real rigged Sketchfab
+   model ("Rick Sanchez — Ready for UE4 Rigged", Exo404, CC BY 4.0). Drop
+   the free account download in place and the app animates it by bone
+   (idle breathing/sway, head look-around, talk gestures, wave).
+2. **Procedural animated Rick** (default, zero downloads) — a fully
+   hand-built three.js character: breathing, sway, eye saccades + blinks,
+   talk lip-sync with brow raises and head nods, right-hand gestures
+   while explaining, and a two-arm jump-spin-wave celebration dance when
+   a gate passes.
+3. **Sketchfab embed** — last-resort fallback when WebGL is unavailable.
+
+CC BY attribution is always displayed in the stage footer.
+
+## Themes
+
+Light and dark themes with a one-click topbar toggle (🌙/☀️), persisted per
+browser (`sl_theme` in localStorage) and applied before first paint on both
+the login page and the app. The design system is CSS-variable driven, so
+the light theme is a single override block — no duplicated stylesheets.
+
 ## Microservices
 
 | Service | Port (internal) | Role |
@@ -180,7 +225,10 @@ secure-lms/
 
 - Self-signed certificate (use a real one / Let's Encrypt in production).
 - te/kn/gu translations are drafts pending native review.
-- Demo videos/stand-in docs are placeholders until real content is supplied.
+- Units without an upstream PDF fall back to generated reading material;
+  videos are the course's own YouTube links (see "Video protection").
+- Empty placeholder units in the source DB are not mirrored (see
+  "Structure, ordering & the document view").
 - SQLite is fine for a POC; swap to Postgres when scaling.
 - Browser-level anti-tamper is best-effort: a determined user with devtools
   can simulate heartbeats, but the server-clock accounting + nonce + order

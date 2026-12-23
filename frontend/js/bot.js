@@ -7,9 +7,13 @@
  * stale assessment card. The server re-validates scope on every
  * call — the bot can only ever see the open unit's content.
  *
- * The avatar is a tiny procedural 3D head (three.js, no model
- * downloads): idle bobbing, blinking, and mouth movement while
- * it "talks".
+ * The avatar is the showpiece: a fully animated procedural Rick
+ * Sanchez (three.js, zero downloads) — breathing, sway, eye
+ * saccades, blinks, talk lip-sync with brow raises and head nods,
+ * right-hand gestures while explaining, and a two-arm celebration
+ * dance when a gate passes. If vendor/rick.glb (the real rigged
+ * Sketchfab model) is present it animates by bone instead; the
+ * Sketchfab embed is the last-resort fallback.
  * ========================================================= */
 
 const Bot = (function () {
@@ -44,9 +48,9 @@ const Bot = (function () {
     fetch("vendor/rick.glb", { method: "HEAD" })
       .then(r => {
         if (r.ok && window.THREE && window.THREE.GLTFLoader) initGlb(slot, stage);
-        else initEmbed(slot, stage);
+        else initProc(slot, stage);
       })
-      .catch(() => initEmbed(slot, stage));
+      .catch(() => initProc(slot, stage));
   }
 
   /* ---------- tier 1: local GLB + procedural bone animation ---------- */
@@ -156,97 +160,174 @@ const Bot = (function () {
     slot.appendChild(iframe);
   }
 
-  /* ---------- tier 3: procedural head (offline fallback) ---------- */
+  /* ---------- tier 2: animated procedural Rick Sanchez ---------- */
+  /* Fully hand-built + fully animated (no downloads, offline-safe):
+   * idle breathing/sway, eye saccades + blinks, talk lip-sync with
+   * brow raises and head nods, right-hand gestures, celebration
+   * jump-spin-wave when a gate passes.                              */
 
   function initProc(slot, stage) {
     if (avatarMode) return;
     const canvas = document.createElement("canvas");
     canvas.id = "avatar-canvas";
     slot.appendChild(canvas);
-    const size = 170;
-    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    } catch (e) { canvas.remove(); initEmbed(slot, stage); return; }
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    renderer.setSize(size, size, false);
+    renderer.setSize(230, 230, false);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
-    camera.position.set(0, 0.15, 3.4);
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 40);
+    camera.position.set(0, 0.3, 4.2);
+    camera.lookAt(0, 0.25, 0);
 
-    scene.add(new THREE.AmbientLight(0x8899bb, 1.1));
-    const key = new THREE.PointLight(0x22d3ee, 1.4, 20); key.position.set(2, 2, 3); scene.add(key);
-    const fill = new THREE.PointLight(0x8b5cf6, 1.0, 20); fill.position.set(-2, -1, 2); scene.add(fill);
+    scene.add(new THREE.AmbientLight(0xcdd8ff, 0.75));
+    const key = new THREE.DirectionalLight(0xfff1dc, 1.6); key.position.set(2.5, 3, 4); scene.add(key);
+    const rim = new THREE.DirectionalLight(0x22d3ee, 1.35); rim.position.set(-3, 2, -2.5); scene.add(rim);
+    const fill = new THREE.PointLight(0x8b5cf6, 0.8, 25); fill.position.set(-2, -1, 3); scene.add(fill);
 
-    const head = new THREE.Group();
+    const skin = new THREE.MeshStandardMaterial({ color: 0xd8c3a0, roughness: 0.6, metalness: 0.03 });
+    const coat = new THREE.MeshStandardMaterial({ color: 0xf5f7fc, roughness: 0.45, metalness: 0.06 });
+    const hairM = new THREE.MeshStandardMaterial({ color: 0xc6e6f2, roughness: 0.4, metalness: 0.1 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x27304a, roughness: 0.55 });
+    const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const ink = new THREE.MeshBasicMaterial({ color: 0x141a2c });
 
-    const skull = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 40, 40),
-      new THREE.MeshStandardMaterial({ color: 0x1c2742, roughness: 0.35, metalness: 0.55 }));
-    skull.scale.set(1, 0.94, 0.92);
-    head.add(skull);
+    const root = new THREE.Group();
+    // ---- torso: lab coat, collar, shirt ----
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.66, 1.15, 28), coat);
+    torso.position.y = -0.85; root.add(torso);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.46, 0.24, 24), coat);
+    collar.position.y = -0.2; root.add(collar);
+    const shirt = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.55, 4), dark);
+    shirt.position.set(0, -0.5, 0.42); shirt.rotation.x = 0.18; shirt.rotation.y = Math.PI / 4; root.add(shirt);
 
-    // visor
-    const visor = new THREE.Mesh(
-      new THREE.SphereGeometry(0.82, 32, 32, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.28, Math.PI * 0.34),
-      new THREE.MeshStandardMaterial({ color: 0x0a0e1a, roughness: 0.15, metalness: 0.8,
-        emissive: 0x0a2a33, emissiveIntensity: 0.6 }));
-    visor.position.z = 0.22;
-    head.add(visor);
+    // ---- arms: shoulder -> elbow -> hand ----
+    function makeArm(side) {
+      const shoulder = new THREE.Group();
+      shoulder.position.set(0.52 * side, -0.28, 0);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.55, 14), coat);
+      upper.position.y = -0.28; shoulder.add(upper);
+      const elbow = new THREE.Group(); elbow.position.y = -0.55; shoulder.add(elbow);
+      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.5, 14), coat);
+      fore.position.y = -0.25; elbow.add(fore);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), skin);
+      hand.position.y = -0.52; elbow.add(hand);
+      shoulder.rotation.z = 0.16 * side;
+      root.add(shoulder);
+      return { shoulder, elbow };
+    }
+    const armL = makeArm(-1), armR = makeArm(1);
 
-    // eyes
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
-    const eyes = [];
-    for (const x of [-0.28, 0.28]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 16), eyeMat);
-      eye.position.set(x, 0.12, 0.86);
-      head.add(eye); eyes.push(eye);
+    // ---- head ----
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.22, 16), skin);
+    neck.position.y = -0.02; root.add(neck);
+    const head = new THREE.Group(); head.position.y = 0.52; root.add(head);
+
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.52, 36, 36), skin);
+    skull.scale.set(1, 0.96, 0.9); head.add(skull);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), skin);
+    nose.position.set(0, -0.06, 0.5); nose.scale.set(1, 0.8, 1.2); head.add(nose);
+
+    // spiky hair: ring of cones around the crown + front fringe
+    const spikes = [];
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.42, 10), hairM);
+      sp.position.set(Math.cos(a) * 0.34, 0.42, Math.sin(a) * 0.3 - 0.04);
+      sp.rotation.z = -Math.cos(a) * 0.7;
+      sp.rotation.x = Math.sin(a) * 0.55;
+      head.add(sp); spikes.push(sp);
+    }
+    for (let i = 0; i < 3; i++) {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 10), hairM);
+      sp.position.set(-0.16 + i * 0.16, 0.44, 0.34);
+      sp.rotation.x = 0.85;
+      head.add(sp); spikes.push(sp);
     }
 
-    // mouth (animates while talking)
-    const mouth = new THREE.Mesh(
-      new THREE.TorusGeometry(0.16, 0.045, 12, 24, Math.PI),
-      new THREE.MeshBasicMaterial({ color: 0x8b5cf6 }));
-    mouth.position.set(0, -0.3, 0.84);
-    mouth.rotation.z = Math.PI;
-    head.add(mouth);
+    // unibrow
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.09, 0.1), dark);
+    brow.position.set(0, 0.16, 0.44); brow.rotation.x = -0.15; head.add(brow);
 
-    // antenna
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4), 
-      new THREE.MeshStandardMaterial({ color: 0x556, metalness: 0.8, roughness: 0.3 }));
-    stem.position.set(0, 1.05, 0); head.add(stem);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 16),
-      new THREE.MeshBasicMaterial({ color: 0x34d399 }));
-    bulb.position.set(0, 1.28, 0); head.add(bulb);
+    // eyes (sclera + pupil; blink = squash the group)
+    const eyes = [];
+    for (const x of [-0.19, 0.19]) {
+      const g = new THREE.Group(); g.position.set(x, 0.02, 0.42);
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.125, 18, 18), white);
+      sclera.scale.set(1, 1.15, 0.7); g.add(sclera);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12), ink);
+      pupil.position.set(0, 0, 0.09); g.add(pupil);
+      head.add(g); eyes.push({ g, pupil });
+    }
 
-    scene.add(head);
-    three = { renderer, scene, camera, head, mouth, eyes, bulb, t: 0, blink: 0 };
+    // mouth: soft dark lens that opens while talking
+    const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 12), ink);
+    mouth.position.set(0, -0.26, 0.44); mouth.scale.set(1.15, 0.28, 0.4); head.add(mouth);
+
+    scene.add(root);
+    three = { renderer, scene, camera, root, torso, head, eyes, mouth, brow, spikes,
+              armL, armR, t: 0, blink: 0, sac: 0, sacT: 0 };
     avatarMode = "proc";
     stage.classList.add("mode-proc");
   }
 
   function tickProc() {
     if (!three) return;
-    const { renderer, scene, camera, head, mouth, eyes, bulb } = three;
+    const { renderer, scene, camera, root, torso, head, eyes, mouth, brow, spikes, armL, armR } = three;
     three.t += 0.016;
     const t = three.t;
 
-    head.position.y = Math.sin(t * 1.6) * 0.06;
-    head.rotation.y = Math.sin(t * 0.7) * 0.16;
-    head.rotation.z = Math.sin(t * 0.9) * 0.04;
+    /* --- idle: breathing, sway, head saccades, blink --- */
+    torso.scale.y = 1 + Math.sin(t * 1.7) * 0.015;
+    root.position.y = Math.sin(t * 1.7) * 0.02;
+    root.rotation.y = Math.sin(t * 0.5) * 0.1;
+    root.rotation.z = Math.sin(t * 0.8) * 0.02;
 
-    // blinking
+    three.sacT -= 1;
+    if (three.sacT < 0) { three.sacT = 90 + Math.random() * 140; three.sac = (Math.random() - 0.5) * 0.5; }
+    head.rotation.y += (three.sac - head.rotation.y) * 0.06;
+    head.rotation.x = Math.sin(t * 0.9) * 0.05;
+    head.rotation.z = Math.sin(t * 0.7) * 0.03;
+
     three.blink -= 1;
-    if (three.blink < -160 - Math.random() * 120) { three.blink = 8; }
-    const lidScale = three.blink > 0 ? 0.12 : 1;
-    eyes.forEach(e => { e.scale.y += (lidScale - e.scale.y) * 0.5; });
+    if (three.blink < -150 - Math.random() * 130) three.blink = 7;
+    const lid = three.blink > 0 ? 0.12 : 1;
+    eyes.forEach(e => { e.g.scale.y += (lid - e.g.scale.y) * 0.45; });
+    spikes.forEach((sp, i) => { sp.rotation.z += Math.sin(t * 2.2 + i) * 0.0015; });
 
-    // talking
-    if (talking) {
-      const m = 0.6 + Math.abs(Math.sin(t * 14)) * 1.5;
-      mouth.scale.set(1, m, 1);
-      bulb.material.color.setHex(0x22d3ee);
+    /* --- pose state machine: celebrate > talking > idle --- */
+    if (celebrating > 0) {
+      // jump + spin + two-arm wave (gate passed)
+      celebrating--;
+      const k = Math.min(1, celebrating / 40);
+      root.position.y += Math.abs(Math.sin(t * 7)) * 0.22 * k;
+      root.rotation.y += 0.12;
+      armR.shoulder.rotation.z = -2.35 + Math.sin(t * 10) * 0.2;
+      armR.elbow.rotation.x = -0.5 + Math.sin(t * 10) * 0.4;
+      armL.shoulder.rotation.z = 2.35 - Math.sin(t * 10 + 1) * 0.2;
+      armL.elbow.rotation.x = -0.5 - Math.sin(t * 10 + 1) * 0.4;
+      mouth.scale.set(1.15, 0.9, 0.4);
+    } else if (talking) {
+      // lip-sync + brow raise + nod + right-hand gesture
+      mouth.scale.set(1.15, 0.28 + Math.abs(Math.sin(t * 13)) * 1.5, 0.4);
+      brow.position.y = 0.16 + Math.abs(Math.sin(t * 6.5)) * 0.03;
+      head.rotation.x += Math.sin(t * 6.5) * 0.03;
+      armR.shoulder.rotation.x = -0.5 + Math.sin(t * 6) * 0.25;
+      armR.shoulder.rotation.z = -0.45;
+      armR.elbow.rotation.x = -0.9 + Math.sin(t * 6 + 0.7) * 0.35;
     } else {
-      mouth.scale.set(1, 0.7, 1);
-      bulb.material.color.setHex(0x34d399);
+      // ease everything back to the idle pose
+      mouth.scale.y += (0.28 - mouth.scale.y) * 0.2;
+      brow.position.y += (0.16 - brow.position.y) * 0.2;
+      armR.shoulder.rotation.x += (0 - armR.shoulder.rotation.x) * 0.1;
+      armR.shoulder.rotation.z += (0.16 - armR.shoulder.rotation.z) * 0.1;
+      armR.elbow.rotation.x += (-0.12 - armR.elbow.rotation.x) * 0.1;
+      armL.shoulder.rotation.x = Math.sin(t * 0.8) * 0.05;
+      armL.shoulder.rotation.z += (-0.16 - armL.shoulder.rotation.z) * 0.1;
+      armL.elbow.rotation.x += (-0.12 - armL.elbow.rotation.x) * 0.1;
     }
 
     renderer.render(scene, camera);
