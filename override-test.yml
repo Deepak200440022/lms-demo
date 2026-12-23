@@ -1,0 +1,12 @@
+# Test-only overrides: tiny thresholds so the E2E suite runs in ~1 minute.
+# NOT used in production defaults (see .env / gen_env.sh).
+services:
+  catalog:
+    environment:
+      DOC_MIN_SECONDS: "3"
+      DOC_MAX_SECONDS: "10"
+      DOC_SPEED_PER_EST_MIN: "1"
+  progress:
+    environment:
+      VIDEO_PASS_RATIO: "0.02"
+      DOC_PASS_SCROLL: "0.98"

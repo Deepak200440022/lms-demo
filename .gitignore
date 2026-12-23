@@ -1,0 +1,14 @@
+# secrets — NEVER commit
+.env
+nginx/certs/
+
+# runtime state (SQLite DBs, transcript cache, cached program files)
+data/
+
+# python
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
+*.swp
