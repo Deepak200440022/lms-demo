@@ -12,3 +12,7 @@ __pycache__/
 # OS / editor
 .DS_Store
 *.swp
+# confidential handoff artifacts — never commit
+install_secret.sh
+*.secret.sh
+*.secret.env

@@ -895,3 +895,9 @@ html[data-theme="light"] .gate-card,
 html[data-theme="light"] .doc-view,
 html[data-theme="light"] .file-nav,
 html[data-theme="light"] .side { box-shadow: 0 2px 10px rgba(16, 24, 40, 0.06); }
+
+/* sidebar cards must NOT shrink inside the scrollable flex column —
+   without flex:none the list compresses cards and clips file rows */
+.side-list > * { flex: none; }
+.qc-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.qc-meta span { white-space: nowrap; }
