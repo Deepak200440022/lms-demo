@@ -72,8 +72,25 @@ def _yt_id(url: str) -> str | None:
     return m.group(1) if m else None
 
 
+def _fix_name(s):
+    """Repair UTF-8-read-as-latin1/cp1252 mojibake in upstream names
+    (e.g. "Userâ€™s" -> "User's"); leaves clean names untouched."""
+    if not s or "â" not in s:
+        return s
+    for enc in ("latin-1", "cp1252"):
+        try:
+            fixed = s.encode(enc).decode("utf-8")
+            if "â" not in fixed:
+                return fixed
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            continue
+    return s
+
+
 def fetch_and_build() -> dict:
     """Pull the upstream catalog and rebuild local state. Returns stats."""
+    if not config.CATALOG_URL:
+        raise RuntimeError("CATALOG_URL not configured — set it in .env (server-side only)")
     r = requests.get(config.CATALOG_URL, timeout=60, verify=config.CATALOG_URL_VERIFY)
     r.raise_for_status()
     payload = r.json()
@@ -89,6 +106,9 @@ def fetch_and_build() -> dict:
     subs: dict[str, dict] = {}
     units: dict[str, dict] = {}
     for rec in records:
+        for k in ("ModuleName", "SubModuleName", "UnitName", "FilesName"):
+            if isinstance(rec.get(k), str):
+                rec[k] = _fix_name(rec[k])
         meid = str(rec.get("ModuleID"))
         seid = str(rec.get("SubModuleID"))
         ueid = str(rec.get("UnitID"))

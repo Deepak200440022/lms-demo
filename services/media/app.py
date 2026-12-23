@@ -160,6 +160,8 @@ def _cached_file(meta: dict) -> tuple[str, str]:
     local = os.path.join(UPLOADS_DIR, f"{meta['id']}{ext}")
     if os.path.exists(local) and os.path.getsize(local) > 0:
         return local, ftype
+    if not config.CATALOG_FILE_BASE:
+        raise HTTPException(503, "CATALOG_FILE_BASE not configured (server-side .env)")
     url = config.CATALOG_FILE_BASE.rstrip("/") + "/" + path.lstrip("/")
     import requests
     with requests.get(url, timeout=120, stream=True,

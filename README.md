@@ -175,16 +175,31 @@ path.
 
 ## Run it
 
+One command does everything — secrets, TLS cert, image build, start, and a
+health-wait (idempotent; safe to re-run):
+
 ```bash
-cd secure-lms
-bash scripts/gen_certs.sh     # self-signed TLS (once)
-bash scripts/gen_env.sh       # secrets + server-side LLM config (once)
-docker compose up -d --build
-# open https://localhost:8443  (accept the self-signed warning)
-#   - the https:// prefix is REQUIRED (plain http to 8443 returns 400)
-#   - http://localhost:8090 redirects to HTTPS for convenience
-# demo login: demo@securelearn.local / Demo@12345
+./scripts/install.sh             # first time on any machine (needs Docker)
+./scripts/install.sh --rebuild   # after pulling new code
 ```
+
+Then open **https://localhost:8443** (accept the self-signed warning;
+http://localhost:8090 redirects to HTTPS). Demo login:
+`demo@securelearn.local` / `Demo@12345`. Light/dark theme toggle sits in the
+topbar next to the language selector.
+
+Day-to-day:
+
+```bash
+docker compose up -d     # start the stack
+docker compose down      # stop it
+docker compose logs -f   # tail logs
+```
+
+The content catalog source is **not** part of the repo (deliberately): on
+first run the installer prompts for `CATALOG_URL` (and writes
+`CATALOG_FILE_BASE`) into `.env` — server-side only, never committed. Until
+it is set, the app serves a clear configuration error instead of guessing.
 
 ### Tests
 

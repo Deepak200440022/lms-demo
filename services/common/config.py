@@ -17,6 +17,7 @@ LLM_MODEL = os.environ.get("LLM_MODEL", "")
 TRANSCRIPT_DIR = "/data/transcripts"
 UPLOADS_DIR = "/data/uploads"
 # base URL for the original program files (/uploads/... paths from the catalog)
+# — configured via .env only (server-side); no defaults baked into the repo
 CATALOG_FILE_BASE = os.environ.get("CATALOG_FILE_BASE", "")
 MAX_FILE_BYTES = int(os.environ.get("MAX_FILE_BYTES", str(64 * 1024 * 1024)))
 LANGS = ("en", "te", "kn", "gu")

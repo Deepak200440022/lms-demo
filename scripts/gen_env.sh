@@ -15,7 +15,11 @@ fi
   echo "JWT_SECRET=$(openssl rand -hex 32)"
   echo "HMAC_SECRET=$(openssl rand -hex 32)"
   echo "INTERNAL_SERVICE_TOKEN=$(openssl rand -hex 32)"
-  echo "CATALOG_URL="
+  # Content-source API endpoints: provided via the environment at setup time
+  # and stored ONLY in .env (gitignored). Never hardcode them in this script.
+  echo "CATALOG_URL=${CATALOG_URL:-}"
+  echo "CATALOG_FILE_BASE=${CATALOG_FILE_BASE:-}"
+  echo "MAX_FILE_BYTES=${MAX_FILE_BYTES:-67108864}"
   echo "CATALOG_URL_VERIFY=false"
   # Gating thresholds (defaults are production-sane; e2e tests override)
   echo "VIDEO_PASS_RATIO=0.40"
@@ -33,7 +37,10 @@ chmod 600 "$ENV_FILE"
 python3 - "$ENV_FILE" <<'PYEOF'
 import json, re, sys
 env_path = sys.argv[1]
-src = "/home/deepak/.config/opencode/opencode.json"
+# local opencode config (private machine path — never hardcode usernames;
+# override with OPENCODE_CONFIG if your config lives elsewhere)
+src = os.environ.get("OPENCODE_CONFIG",
+                     os.path.expanduser("~/.config/opencode/opencode.json"))
 try:
     raw = open(src).read()
     raw = re.sub(r",\s*([}\]])", r"\1", raw)  # tolerate trailing commas
