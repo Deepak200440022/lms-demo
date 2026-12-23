@@ -104,13 +104,25 @@ check("submodule detail exposes unit hierarchy", r.status_code == 200 and len(u_
 check("units carry typed files", bool(u_list)
       and all(isinstance(u.get("files"), list) for u in u_list)
       and any(u["files"] for u in u_list))
-# scan for a PDF in an unlocked submodule and one in a locked submodule
+# scan for a PDF in an unlocked submodule and one in a locked submodule.
+# ONE tree call gives every unlock state; detail calls stop as soon as both
+# a unlocked-PDF and a locked-PDF are found (the gateway rate limiter is a
+# feature — the test must not brute-force it).
+tree_rows = api("GET", "/api/progress/tree", tok).json().get("tree", [])
+unlock_map = {t["submodule_id"]: t.get("unlocked") for t in tree_rows}
 pdf_id = locked_pdf_id = None
 for m in mods:
+    if pdf_id and locked_pdf_id:
+        break
     for s in m["submodules"]:
+        if pdf_id and locked_pdf_id:
+            break
         sid_ = str(s["id"])
-        st = api("GET", f"/api/progress/state?submodule_id={sid_}", tok)
-        unlocked_ = st.status_code == 200 and st.json().get("unlocked")
+        unlocked_ = unlock_map.get(sid_, False)
+        if unlocked_ and pdf_id:
+            continue
+        if not unlocked_ and locked_pdf_id:
+            continue
         d = api("GET", f"/api/catalog/submodules/{sid_}", tok)
         if d.status_code != 200:
             continue
@@ -119,8 +131,11 @@ for m in mods:
                 if f.get("kind") == "file" and "pdf" in (f.get("ftype") or "").lower():
                     if unlocked_ and pdf_id is None:
                         pdf_id = f["id"]
-                    if not unlocked_ and locked_pdf_id is None:
+                    elif not unlocked_ and locked_pdf_id is None:
                         locked_pdf_id = f["id"]
+            if (pdf_id and locked_pdf_id):
+                break
+        time.sleep(0.12)
 if pdf_id:
     r = S.get(f"{BASE}/api/media/file/{pdf_id}",
               headers={"Authorization": f"Bearer {tok}"}, timeout=180)
